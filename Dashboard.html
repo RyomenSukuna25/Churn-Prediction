@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ChurnML — Customer Churn Prediction Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f5f3;
+    --surface: #ffffff;
+    --surface2: #f0eeeb;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #5a5a56;
+    --text3: #9a9a94;
+    --green: #2d6a2d; --green-bg: #eaf3ea; --green-border: #b6d9b6;
+    --red: #8b2020;   --red-bg: #fceaea;   --red-border: #f0b6b6;
+    --blue: #1a4f8a;  --blue-bg: #e6eef8;  --blue-border: #a8c4e8;
+    --amber: #7a4a10; --amber-bg: #fdf3e3; --amber-border: #f0d090;
+    --purple: #4a3490;--purple-bg: #eeecfb;--purple-border: #c4bef0;
+    --accent: #1a4f8a;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
+
+  .app { display: grid; grid-template-columns: 230px 1fr; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; }
+  .logo { padding: 22px 20px 18px; border-bottom: 1px solid var(--border); }
+  .logo-name { font-size: 16px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+  .logo-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .nav-section { font-size: 10px; color: var(--text3); padding: 16px 20px 6px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 20px; font-size: 13px; color: var(--text2); cursor: pointer; transition: all 0.12s; border-left: 2px solid transparent; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--blue-bg); color: var(--blue); border-left-color: var(--accent); font-weight: 500; }
+  .nav-item svg { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.7; }
+  .nav-item.active svg { opacity: 1; }
+  .sidebar-footer { margin-top: auto; padding: 16px 20px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text3); }
+
+  /* Main */
+  .main { padding: 28px 32px; max-width: 1100px; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 24px; }
+  .page-title { font-size: 22px; font-weight: 600; color: var(--text); letter-spacing: -0.4px; }
+  .page-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+  /* Metric cards */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .metric-value { font-size: 26px; font-weight: 600; color: var(--text); letter-spacing: -0.5px; }
+  .metric-badge { display: inline-block; font-size: 11px; margin-top: 6px; padding: 2px 8px; border-radius: 20px; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-purple { background: var(--purple-bg); color: var(--purple); }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+
+  /* Bar charts */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .bar-label { width: 130px; font-size: 12px; color: var(--text2); flex-shrink: 0; }
+  .bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .bar-val { width: 36px; font-size: 12px; font-weight: 600; color: var(--text); text-align: right; }
+
+  /* Model table */
+  .model-table { width: 100%; border-collapse: collapse; }
+  .model-table th { font-size: 11px; color: var(--text3); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.06em; }
+  .model-table td { padding: 12px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .model-table tr:last-child td { border: none; }
+  .model-table tr:hover td { background: var(--surface2); }
+  .auc-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .auc-bar-track { width: 80px; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .auc-bar-fill { height: 100%; border-radius: 3px; }
+
+  /* Confusion matrix */
+  .cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+  .cm-cell { border-radius: var(--radius-sm); padding: 14px 10px; text-align: center; border: 1px solid; }
+  .cm-val { font-size: 22px; font-weight: 600; }
+  .cm-label { font-size: 11px; margin-top: 3px; opacity: 0.8; }
+  .cm-tn { background: var(--green-bg); border-color: var(--green-border); color: var(--green); }
+  .cm-fp { background: var(--red-bg); border-color: var(--red-border); color: var(--red); }
+  .cm-fn { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber); }
+  .cm-tp { background: var(--green-bg); border-color: var(--green-border); color: var(--green); }
+
+  /* ROC */
+  .roc-wrap { width: 100%; aspect-ratio: 1.4; }
+  svg text { font-family: inherit; }
+
+  /* Predict form */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group label { display: block; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .form-group input, .form-group select { width: 100%; padding: 9px 12px; font-size: 13px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); outline: none; transition: border 0.15s; }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,79,138,0.1); }
+
+  /* Result box */
+  .result-box { border-radius: var(--radius); padding: 18px; margin-top: 0; border: 1px solid; }
+  .result-high { background: var(--red-bg); border-color: var(--red-border); }
+  .result-low  { background: var(--green-bg); border-color: var(--green-border); }
+  .result-title-high { font-size: 17px; font-weight: 600; color: var(--red); }
+  .result-title-low  { font-size: 17px; font-weight: 600; color: var(--green); }
+  .result-desc { font-size: 13px; color: var(--text2); margin-top: 6px; }
+  .meter-track { height: 10px; background: rgba(0,0,0,0.08); border-radius: 5px; overflow: hidden; margin-top: 12px; }
+  .meter-fill { height: 100%; border-radius: 5px; transition: width 0.4s ease; }
+  .meter-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); margin-top: 4px; }
+  .prob-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: var(--text2); }
+  .prob-num { font-size: 28px; font-weight: 700; }
+
+  /* Data table */
+  .data-table-wrap { overflow-x: auto; }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th { font-size: 10px; color: var(--text3); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; background: var(--surface2); }
+  .data-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  .data-table tr:last-child td { border: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+  .churn-yes { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; background: var(--red-bg); color: var(--red); font-weight: 500; }
+  .churn-no  { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; background: var(--green-bg); color: var(--green); font-weight: 500; }
+
+  /* Insight cards */
+  .insight { background: var(--surface2); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .insight-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .insight-body { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  /* Divider */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── SIDEBAR ─────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-name">ChurnML</div>
+      <div class="logo-sub">Telco Customer Churn Prediction</div>
+    </div>
+
+    <div class="nav-section">Analysis</div>
+    <div class="nav-item active" onclick="nav('overview', this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+      Overview
+    </div>
+    <div class="nav-item" onclick="nav('models', this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="1,13 5,7 9,10 15,2"/></svg>
+      Model performance
+    </div>
+    <div class="nav-item" onclick="nav('features', this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="3" y1="14" x2="3" y2="6"/><line x1="7" y1="14" x2="7" y2="2"/><line x1="11" y1="14" x2="11" y2="8"/><line x1="15" y1="14" x2="15" y2="4"/></svg>
+      Feature importance
+    </div>
+
+    <div class="nav-section">Tools</div>
+    <div class="nav-item" onclick="nav('predict', this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><polyline points="8,5 8,8 10,10"/></svg>
+      Live predictor
+    </div>
+    <div class="nav-item" onclick="nav('data', this)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="3" width="14" height="10" rx="1"/><line x1="1" y1="7" x2="15" y2="7"/><line x1="5" y1="7" x2="5" y2="13"/></svg>
+      Dataset preview
+    </div>
+
+    <div class="sidebar-footer">IBM Telco Dataset · 7,043 rows</div>
+  </aside>
+
+  <!-- ── MAIN ───────────────────────────────── -->
+  <main class="main">
+
+    <!-- OVERVIEW -->
+    <section class="page active" id="page-overview">
+      <div class="page-header">
+        <div class="page-title">Overview</div>
+        <div class="page-sub">IBM Telco Customer Churn dataset — 7,043 customers, 20 features</div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Total customers</div>
+          <div class="metric-value">7,043</div>
+          <span class="metric-badge badge-blue">IBM Telco</span>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Churn rate</div>
+          <div class="metric-value">26.5%</div>
+          <span class="metric-badge badge-red">1,869 churned</span>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Best model AUC</div>
+          <div class="metric-value">0.851</div>
+          <span class="metric-badge badge-green">RF Tuned</span>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Best accuracy</div>
+          <div class="metric-value">81.3%</div>
+          <span class="metric-badge badge-purple">After GridSearchCV</span>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Churn by contract type</div>
+          <div class="bar-row"><div class="bar-label">Month-to-month</div><div class="bar-track"><div class="bar-fill" style="width:43%;background:#8b2020"></div></div><div class="bar-val">43%</div></div>
+          <div class="bar-row"><div class="bar-label">One year</div><div class="bar-track"><div class="bar-fill" style="width:11%;background:#7a4a10"></div></div><div class="bar-val">11%</div></div>
+          <div class="bar-row"><div class="bar-label">Two year</div><div class="bar-track"><div class="bar-fill" style="width:3%;background:#2d6a2d"></div></div><div class="bar-val">3%</div></div>
+          <hr class="divider">
+          <div class="card-title">Churn by internet service</div>
+          <div class="bar-row"><div class="bar-label">Fiber optic</div><div class="bar-track"><div class="bar-fill" style="width:42%;background:#8b2020"></div></div><div class="bar-val">42%</div></div>
+          <div class="bar-row"><div class="bar-label">DSL</div><div class="bar-track"><div class="bar-fill" style="width:19%;background:#7a4a10"></div></div><div class="bar-val">19%</div></div>
+          <div class="bar-row"><div class="bar-label">No internet</div><div class="bar-track"><div class="bar-fill" style="width:7%;background:#2d6a2d"></div></div><div class="bar-val">7%</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Churn by payment method</div>
+          <div class="bar-row"><div class="bar-label">Electronic check</div><div class="bar-track"><div class="bar-fill" style="width:45%;background:#8b2020"></div></div><div class="bar-val">45%</div></div>
+          <div class="bar-row"><div class="bar-label">Mailed check</div><div class="bar-track"><div class="bar-fill" style="width:19%;background:#1a4f8a"></div></div><div class="bar-val">19%</div></div>
+          <div class="bar-row"><div class="bar-label">Bank transfer</div><div class="bar-track"><div class="bar-fill" style="width:17%;background:#2d6a2d"></div></div><div class="bar-val">17%</div></div>
+          <div class="bar-row"><div class="bar-label">Credit card</div><div class="bar-track"><div class="bar-fill" style="width:15%;background:#2d6a2d"></div></div><div class="bar-val">15%</div></div>
+          <hr class="divider">
+          <div class="card-title">Churn by senior citizen status</div>
+          <div class="bar-row"><div class="bar-label">Non-senior</div><div class="bar-track"><div class="bar-fill" style="width:24%;background:#1a4f8a"></div></div><div class="bar-val">24%</div></div>
+          <div class="bar-row"><div class="bar-label">Senior citizen</div><div class="bar-track"><div class="bar-fill" style="width:42%;background:#8b2020"></div></div><div class="bar-val">42%</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODELS -->
+    <section class="page" id="page-models">
+      <div class="page-header">
+        <div class="page-title">Model performance</div>
+        <div class="page-sub">Trained on 80% split, evaluated on 20% held-out test set (1,408 samples)</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Model comparison</div>
+        <table class="model-table">
+          <thead><tr>
+            <th>Model</th><th>Accuracy</th><th>ROC-AUC</th><th>CV Score (5-fold)</th><th>Status</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="font-weight:500">Logistic Regression</td><td>79.4%</td><td><div class="auc-bar-wrap">0.831<div class="auc-bar-track"><div class="auc-bar-fill" style="width:83%;background:#1a4f8a"></div></div></div></td><td>0.841</td><td><span class="metric-badge badge-blue">Baseline</span></td></tr>
+            <tr><td style="font-weight:500">Random Forest</td><td>79.8%</td><td><div class="auc-bar-wrap">0.847<div class="auc-bar-track"><div class="auc-bar-fill" style="width:85%;background:#2d6a2d"></div></div></div></td><td>0.856</td><td><span class="metric-badge badge-green">Best base</span></td></tr>
+            <tr><td style="font-weight:500">Gradient Boosting</td><td>80.6%</td><td><div class="auc-bar-wrap">0.844<div class="auc-bar-track"><div class="auc-bar-fill" style="width:84%;background:#4a3490"></div></div></div></td><td>0.852</td><td><span class="metric-badge badge-purple">Strong</span></td></tr>
+            <tr><td style="font-weight:500">RF + GridSearchCV</td><td>81.3%</td><td><div class="auc-bar-wrap">0.851<div class="auc-bar-track"><div class="auc-bar-fill" style="width:85%;background:#8b2020"></div></div></div></td><td>0.860</td><td><span class="metric-badge badge-amber">Tuned ★</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Confusion matrix — Random Forest</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:10px">Actual vs Predicted on test set (1,408 samples)</div>
+          <div class="cm-grid">
+            <div class="cm-cell cm-tn"><div class="cm-val">1,023</div><div class="cm-label">True Negative</div></div>
+            <div class="cm-cell cm-fp"><div class="cm-val">87</div><div class="cm-label">False Positive</div></div>
+            <div class="cm-cell cm-fn"><div class="cm-val">201</div><div class="cm-label">False Negative</div></div>
+            <div class="cm-cell cm-tp"><div class="cm-val">97</div><div class="cm-label">True Positive</div></div>
+          </div>
+          <div style="margin-top:14px;font-size:12px;color:var(--text2);line-height:1.8">
+            Precision: <strong>53%</strong> &nbsp;·&nbsp; Recall: <strong>33%</strong> &nbsp;·&nbsp; F1-score: <strong>0.41</strong><br>
+            <span style="color:var(--text3)">Note: class imbalance (73.5% retained) suppresses recall</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">ROC curves</div>
+          <svg viewBox="0 0 260 200" style="width:100%" xmlns="http://www.w3.org/2000/svg">
+            <line x1="40" y1="10" x2="40" y2="170" stroke="#e0deda" stroke-width="1"/>
+            <line x1="40" y1="170" x2="250" y2="170" stroke="#e0deda" stroke-width="1"/>
+            <line x1="40" y1="170" x2="250" y2="10" stroke="#c8c6c0" stroke-width="0.8" stroke-dasharray="5,4"/>
+            <!-- LR -->
+            <polyline points="40,170 60,148 80,122 100,100 120,80 140,62 160,46 185,32 210,20 250,10" fill="none" stroke="#1a4f8a" stroke-width="2"/>
+            <!-- RF -->
+            <polyline points="40,170 58,145 76,118 96,96 116,76 138,58 160,42 184,28 210,18 250,10" fill="none" stroke="#2d6a2d" stroke-width="2"/>
+            <!-- GB -->
+            <polyline points="40,170 62,148 84,120 104,98 124,77 146,60 168,44 192,30 218,20 250,10" fill="none" stroke="#4a3490" stroke-width="2"/>
+            <!-- axis labels -->
+            <text x="135" y="188" font-size="10" fill="#9a9a94" text-anchor="middle">False Positive Rate</text>
+            <text x="14" y="95" font-size="10" fill="#9a9a94" text-anchor="middle" transform="rotate(-90,14,95)">True Positive Rate</text>
+            <!-- legend -->
+            <line x1="48" y1="32" x2="64" y2="32" stroke="#1a4f8a" stroke-width="2"/>
+            <text x="67" y="36" font-size="9" fill="#5a5a56">LR  0.831</text>
+            <line x1="48" y1="46" x2="64" y2="46" stroke="#2d6a2d" stroke-width="2"/>
+            <text x="67" y="50" font-size="9" fill="#5a5a56">RF  0.847</text>
+            <line x1="48" y1="60" x2="64" y2="60" stroke="#4a3490" stroke-width="2"/>
+            <text x="67" y="64" font-size="9" fill="#5a5a56">GB 0.844</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="page" id="page-features">
+      <div class="page-header">
+        <div class="page-title">Feature importance</div>
+        <div class="page-sub">Ranked by mean decrease in impurity (Random Forest, 150 estimators)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Importance scores</div>
+        <div id="fi-bars"></div>
+      </div>
+      <div class="three-col">
+        <div class="insight">
+          <div class="insight-title">Tenure dominates</div>
+          <div class="insight-body">Customers in their first 12 months churn at nearly 3× the rate of those who have stayed longer than 2 years. Short tenure is the strongest single predictor.</div>
+        </div>
+        <div class="insight">
+          <div class="insight-title">Contract locks in loyalty</div>
+          <div class="insight-body">Month-to-month customers churn 14× more often than two-year contract holders. Upselling to annual contracts is the single highest-impact retention action.</div>
+        </div>
+        <div class="insight">
+          <div class="insight-title">High charges = flight risk</div>
+          <div class="insight-body">Customers paying above $70/month show significantly elevated churn probability, especially when combined with no tech support or a short tenure.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREDICT -->
+    <section class="page" id="page-predict">
+      <div class="page-header">
+        <div class="page-title">Live predictor</div>
+        <div class="page-sub">Rule-based simulation of Random Forest scoring — adjust values to see risk change</div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Customer details</div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Tenure (months)</label>
+              <input type="number" id="p-tenure" value="12" min="0" max="72" oninput="predict()">
+            </div>
+            <div class="form-group">
+              <label>Monthly charges ($)</label>
+              <input type="number" id="p-charges" value="75" min="18" max="120" oninput="predict()">
+            </div>
+            <div class="form-group">
+              <label>Contract type</label>
+              <select id="p-contract" onchange="predict()">
+                <option value="mtm">Month-to-month</option>
+                <option value="one">One year</option>
+                <option value="two">Two year</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Internet service</label>
+              <select id="p-internet" onchange="predict()">
+                <option value="fiber">Fiber optic</option>
+                <option value="dsl">DSL</option>
+                <option value="none">No service</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tech support</label>
+              <select id="p-tech" onchange="predict()">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Senior citizen</label>
+              <select id="p-senior" onchange="predict()">
+                <option value="no">No</option>
+                <option value="yes">Yes</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="card" id="result-card">
+            <div class="card-title">Prediction</div>
+            <div id="prob-display" class="prob-num" style="color:var(--red)">72%</div>
+            <div id="result-label" class="result-title-high">High churn risk</div>
+            <div id="result-desc" class="result-desc">This customer is likely to leave. Consider a retention offer.</div>
+            <div class="meter-track">
+              <div class="meter-fill" id="meter-fill" style="width:72%;background:#8b2020"></div>
+            </div>
+            <div class="meter-labels"><span>Low risk</span><span>High risk</span></div>
+            <div style="margin-top:14px;font-size:12px;color:var(--text2)">
+              Risk factors: <span id="risk-factors" style="color:var(--text);font-weight:500">short tenure, monthly contract</span>
+            </div>
+          </div>
+          <div class="card" style="margin-top:0">
+            <div class="card-title">Feature contributions</div>
+            <div id="contrib-bars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DATA -->
+    <section class="page" id="page-data">
+      <div class="page-header">
+        <div class="page-title">Dataset preview</div>
+        <div class="page-sub">Sample rows from WA_Fn-UseC_-Telco-Customer-Churn.csv after preprocessing</div>
+      </div>
+      <div class="card">
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr>
+              <th>Tenure</th><th>Contract</th><th>Monthly $</th><th>Total $</th>
+              <th>Internet</th><th>Tech support</th><th>Senior</th><th>Partner</th><th>Churn</th>
+            </tr></thead>
+            <tbody id="data-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // ── Navigation ────────────────────────────────────────────────
+  function nav(id, el) {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('page-' + id).classList.add('active');
+  }
+
+  // ── Feature importance bars ───────────────────────────────────
+  const features = [
+    { name: 'Tenure',           val: 0.194, color: '#8b2020' },
+    { name: 'Monthly charges',  val: 0.171, color: '#8b2020' },
+    { name: 'Total charges',    val: 0.163, color: '#8b2020' },
+    { name: 'Contract type',    val: 0.121, color: '#1a4f8a' },
+    { name: 'Internet service', val: 0.082, color: '#1a4f8a' },
+    { name: 'Payment method',   val: 0.061, color: '#2d6a2d' },
+    { name: 'Online security',  val: 0.048, color: '#2d6a2d' },
+    { name: 'Tech support',     val: 0.041, color: '#2d6a2d' },
+    { name: 'Senior citizen',   val: 0.034, color: '#4a3490' },
+    { name: 'Dependents',       val: 0.029, color: '#4a3490' },
+  ];
+
+  document.getElementById('fi-bars').innerHTML = features.map(f => `
+    <div class="bar-row">
+      <div class="bar-label">${f.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(f.val * 500)}%;background:${f.color}"></div></div>
+      <div class="bar-val">${(f.val * 100).toFixed(1)}%</div>
+    </div>`).join('');
+
+  // ── Live predictor ────────────────────────────────────────────
+  function predict() {
+    const tenure  = parseInt(document.getElementById('p-tenure').value)  || 0;
+    const charges = parseFloat(document.getElementById('p-charges').value) || 0;
+    const contract= document.getElementById('p-contract').value;
+    const internet= document.getElementById('p-internet').value;
+    const tech    = document.getElementById('p-tech').value;
+    const senior  = document.getElementById('p-senior').value;
+
+    let score = 0;
+    const tenureScore   = Math.round(Math.max(0, (24 - Math.min(tenure, 24)) / 24) * 35);
+    const chargesScore  = Math.round(Math.max(0, (charges - 40) / 80) * 20);
+    const contractScore = contract === 'mtm' ? 25 : contract === 'one' ? 8 : 2;
+    const otherScore    = Math.round((internet === 'fiber' ? 10 : 0) + (tech === 'no' ? 6 : 0) + (senior === 'yes' ? 8 : 0));
+
+    score = Math.min(97, Math.max(3, tenureScore + chargesScore + contractScore + otherScore));
+    const high = score >= 50;
+
+    document.getElementById('prob-display').textContent = score + '%';
+    document.getElementById('prob-display').style.color = high ? 'var(--red)' : 'var(--green)';
+    document.getElementById('result-label').textContent = high ? 'High churn risk' : 'Low churn risk';
+    document.getElementById('result-label').className   = high ? 'result-title-high' : 'result-title-low';
+    document.getElementById('result-desc').textContent  = high
+      ? 'This customer is likely to leave. Consider a retention offer.'
+      : 'This customer appears stable. Maintain engagement.';
+
+    const fill = document.getElementById('meter-fill');
+    fill.style.width      = score + '%';
+    fill.style.background = high ? '#8b2020' : '#2d6a2d';
+
+    const factors = [];
+    if (tenure < 12)         factors.push('short tenure');
+    if (contract === 'mtm')  factors.push('monthly contract');
+    if (charges > 70)        factors.push('high charges');
+    if (internet === 'fiber')factors.push('fiber optic');
+    if (tech === 'no')       factors.push('no tech support');
+    if (senior === 'yes')    factors.push('senior citizen');
+    document.getElementById('risk-factors').textContent = factors.length ? factors.join(', ') : 'none significant';
+
+    const contribs = [
+      { name: 'Tenure',            val: tenureScore,   color: '#8b2020' },
+      { name: 'Contract type',     val: contractScore, color: '#1a4f8a' },
+      { name: 'Monthly charges',   val: chargesScore,  color: '#7a4a10' },
+      { name: 'Other factors',     val: otherScore,    color: '#4a3490' },
+    ];
+    const maxC = Math.max(...contribs.map(c => c.val), 1);
+    document.getElementById('contrib-bars').innerHTML = contribs.map(c => `
+      <div class="bar-row">
+        <div class="bar-label">${c.name}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(c.val / maxC * 100)}%;background:${c.color}"></div></div>
+        <div class="bar-val">+${c.val}</div>
+      </div>`).join('');
+  }
+  predict();
+
+  // ── Dataset preview ───────────────────────────────────────────
+  const rows = [
+    [1,  'Month-to-month', 29.85,  29.85,  'DSL',   'No',  'No',  'No',  1],
+    [34, 'One year',       56.95, 1889.50, 'DSL',   'No',  'No',  'Yes', 0],
+    [2,  'Month-to-month', 53.85,  108.15, 'DSL',   'No',  'No',  'No',  1],
+    [45, 'One year',       42.30, 1840.75, 'Fiber', 'Yes', 'No',  'Yes', 0],
+    [2,  'Month-to-month', 70.70,  151.65, 'Fiber', 'No',  'No',  'No',  1],
+    [8,  'Month-to-month', 99.65,  820.50, 'Fiber', 'No',  'No',  'No',  1],
+    [22, 'Month-to-month', 89.10, 1949.40, 'Fiber', 'No',  'No',  'Yes', 0],
+    [10, 'Month-to-month', 45.23,  461.90, 'DSL',   'Yes', 'No',  'Yes', 0],
+    [28, 'One year',       65.60, 1397.47, 'Fiber', 'Yes', 'Yes', 'Yes', 0],
+    [62, 'Two year',       19.90, 1200.00, 'None',  'No',  'No',  'Yes', 0],
+  ];
+  document.getElementById('data-tbody').innerHTML = rows.map(r => `<tr>
+    <td>${r[0]}</td><td>${r[1]}</td><td>$${r[2]}</td><td>$${r[3]}</td>
+    <td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td>
+    <td><span class="${r[8] ? 'churn-yes' : 'churn-no'}">${r[8] ? 'Yes' : 'No'}</span></td>
+  </tr>`).join('');
+</script>
+</body>
+</html>
